@@ -1,0 +1,28 @@
+# Dependencies
+node_modules
+
+# Environment files
+.env
+Backend/.env
+frontend/.env
+
+# Build folders
+dist
+build
+
+# Logs
+logs
+*.log
+
+# Uploads
+uploads
+
+# OS files
+.DS_Store
+Thumbs.db
+
+# VS Code
+.vscode
+
+# Optional
+package-lock.json

@@ -1,0 +1,54 @@
+<!doctype html>
+<html>
+<head>
+  <meta charset="utf-8" />
+  <title>Register - Smart Scheduler</title>
+  <link rel="stylesheet" href="/src/css/style.css" />
+</head>
+<body>
+  <div class="container center">
+    <div class="card" style="max-width:520px;margin:auto">
+      <h2>Register</h2>
+      <div class="form-row">
+        <input id="name" placeholder="Full name" />
+      </div>
+      <div class="form-row">
+        <input id="email" placeholder="Email" />
+      </div>
+      <div class="form-row">
+        <input id="password" placeholder="Password" type="password" />
+      </div>
+      <div class="form-row">
+        <select id="role">
+          <option value="Student">Student</option>
+          <option value="Teacher">Teacher</option>
+          <option value="LabAssistant">Lab Assistant</option>
+        </select>
+      </div>
+      <div style="text-align:right">
+        <button class="btn" id="btnRegister">Register</button>
+      </div>
+      <p id="msg" class="small muted"></p>
+    </div>
+  </div>
+
+  <script type="module">
+    import { registerUser } from "../api/auth.js";
+    document.getElementById('btnRegister').addEventListener('click', async () => {
+      const name = document.getElementById('name').value.trim();
+      const email = document.getElementById('email').value.trim();
+      const password = document.getElementById('password').value.trim();
+      const role = document.getElementById('role').value;
+      if(!name || !email || !password){ document.getElementById('msg').innerText='Fill all fields'; return; }
+      const res = await registerUser({ name, email, password, role });
+      if(res.token){
+        localStorage.setItem('token', res.token);
+        localStorage.setItem('user', JSON.stringify(res.user));
+        location.href = '/src/pages/dashboard.html';
+      } else {
+        document.getElementById('msg').innerText = res.message || 'Registration failed';
+      }
+    });
+  </script>
+</body>
+</html>

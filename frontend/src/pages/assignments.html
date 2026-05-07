@@ -1,0 +1,191 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <title>Assignments - Smart Scheduler</title>
+  <link rel="stylesheet" href="/src/css/style.css" />
+</head>
+
+<body>
+
+  <!-- NAVBAR -->
+  <nav class="nav">
+    <h2>📄 Assignments</h2>
+
+    <div class="nav-right">
+      <button class="nav-btn" onclick="toggleTheme()">🌙 / ☀️</button>
+      <a class="nav-btn" href="/src/pages/dashboard.html">Dashboard</a>
+      <!-- <button class="nav-btn" onclick="logout()">Logout</button> -->
+       <button class="nav-btn" onclick="appHelpers.logout()">Logout</button>
+
+    </div>
+  </nav>
+
+  <div class="container">
+
+    <!-- ==========================
+         TEACHER CREATE BOX
+         ========================== -->
+    <div id="teacherBox" class="card" style="display:none;">
+      <h3>Create Assignment</h3>
+
+      <form id="createForm" enctype="multipart/form-data">
+
+        <label>Subject</label>
+        <input type="text" name="subject" required />
+
+        <label>Description</label>
+        <textarea name="description"></textarea>
+
+        <label>Due Date</label>
+        <input type="date" name="dueDate" required />
+
+        <label>LMS Link (optional)</label>
+        <input type="text" name="lmsLink" />
+
+        <label>Upload PDF (optional)</label>
+        <input type="file" name="file" accept=".pdf" />
+
+        <button type="submit" class="btn">Create Assignment</button>
+
+      </form>
+    </div>
+
+    <!-- ==========================
+         STUDENT SUBMIT BOX
+         ========================== -->
+    <div id="studentUploadBox" class="card" style="display:none;">
+      <h3>Submit Assignment</h3>
+
+      <form id="submitForm" enctype="multipart/form-data">
+
+        <label>Select Assignment</label>
+        <select id="assignmentSelect"></select>
+
+        <label>Upload PDF</label>
+        <input type="file" name="file" accept=".pdf" required />
+
+        <button class="btn" type="submit">Upload</button>
+      </form>
+    </div>
+
+    <!-- ==========================
+         LIST ALL ASSIGNMENTS
+         ========================== -->
+    <div class="card">
+      <h3>All Assignments</h3>
+      <div id="assignmentList">Loading...</div>
+    </div>
+
+  </div>
+
+  <script src="/src/main.js"></script>
+  <script src="/src/components/theme.js"></script>
+
+  <script type="module">
+    import { listAssignments, createAssignment, submitAssignment } from "/src/api/assignment.js";
+
+    const user = JSON.parse(localStorage.getItem("user"));
+
+    const teacherBox = document.getElementById("teacherBox");
+    const studentUploadBox = document.getElementById("studentUploadBox");
+    const assignmentList = document.getElementById("assignmentList");
+    const assignmentSelect = document.getElementById("assignmentSelect");
+
+    // SHOW UI BASED ON ROLE
+    if (user?.role === "Teacher") teacherBox.style.display = "block";
+    if (user?.role === "Student") studentUploadBox.style.display = "block";
+
+    loadAssignments();
+
+    async function loadAssignments() {
+      const data = await listAssignments();
+      assignmentList.innerHTML = "";
+      assignmentSelect.innerHTML = "";
+
+      if (!data.length) {
+        assignmentList.innerHTML = "<p>No assignments yet.</p>";
+        return;
+      }
+
+      data.forEach(a => {
+
+        // Student dropdown
+        if (user?.role === "Student") {
+          let opt = document.createElement("option");
+          opt.value = a._id;
+          opt.textContent = `${a.subject} — due ${a.dueDate.substring(0, 10)}`;
+          assignmentSelect.appendChild(opt);
+        }
+
+        // Create assignment box
+        let div = document.createElement("div");
+        div.className = "assignment-card";
+
+        div.innerHTML = `
+          <h3>${a.subject}</h3>
+          <p>${a.description || ""}</p>
+          <p><b>Due:</b> ${a.dueDate.substring(0, 10)}</p>
+          <p><small>Posted by: ${a.postedBy?.name}</small></p>
+        `;
+
+        // Teacher sees submissions
+        if (user?.role === "Teacher") {
+          div.innerHTML += `<h4>📁 Student Submissions</h4>`;
+
+          if (!a.submissions.length) {
+            div.innerHTML += `<p>No submissions yet.</p>`;
+          } else {
+            a.submissions.forEach(s => {
+              div.innerHTML += `
+                <div class="submission-box">
+                  <p><b>${s.studentId?.name}</b></p>
+                  <p>Submitted: ${new Date(s.submittedAt).toLocaleString()}</p>
+                  <a href="http://localhost:5000/${s.file}" target="_blank" class="btn-small">Download</a>
+                </div>
+              `;
+            });
+          }
+        }
+
+        assignmentList.appendChild(div);
+      });
+    }
+
+    // Teacher create form
+    document.getElementById("createForm")?.addEventListener("submit", async e => {
+      e.preventDefault();
+      const res = await createAssignment(new FormData(e.target));
+      alert(res.message);
+      loadAssignments();
+    });
+
+    // Student upload form
+    document.getElementById("submitForm")?.addEventListener("submit", async e => {
+      e.preventDefault();
+      let id = assignmentSelect.value;
+      const res = await submitAssignment(id, new FormData(e.target));
+      alert(res.message);
+      loadAssignments();
+    });
+
+  </script>
+
+  <style>
+    .submission-box {
+      margin: 10px 0;
+      padding: 10px;
+      border-left: 4px solid royalblue;
+      background: #f7f9fc;
+    }
+    .btn-small {
+      padding: 5px 10px;
+      background: royalblue;
+      color: white;
+      border-radius: 5px;
+      text-decoration: none;
+    }
+  </style>
+
+</body>
+</html>

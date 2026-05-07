@@ -1,0 +1,76 @@
+
+<!doctype html>
+<html>
+<head>
+  <meta charset="utf-8" />
+  <title>Login - Smart Scheduler</title>
+  <link rel="stylesheet" href="/src/css/style.css" />
+</head>
+<body>
+  <div class="container center">
+    <div class="card" style="max-width:420px;margin:auto;">
+      <h2>Login</h2>
+
+      <div class="form-row">
+        <input id="email" placeholder="Email" />
+      </div>
+
+      <div class="form-row">
+        <input id="password" type="password" placeholder="Password" />
+      </div>
+
+      <div style="text-align:right;">
+        <button class="btn" id="btnLogin">Login</button>
+      </div>
+
+      <p id="msg" class="small muted"></p>
+      <p class="small">No account? <a href="/src/pages/register.html">Register</a></p>
+    </div>
+  </div>
+
+  <script src="/src/main.js"></script>
+  <script src="/src/components/theme.js"></script>
+
+ <script type="module">
+  import { loginUser } from "../api/auth.js";
+
+  const emailInput = document.getElementById("email");
+  const passwordInput = document.getElementById("password");
+  const msg = document.getElementById("msg");
+
+  document.getElementById("btnLogin").onclick = async () => {
+    const email = emailInput.value.trim();
+    const password = passwordInput.value.trim();
+
+    if (!email || !password) {
+      msg.innerText = "Enter both email and password.";
+      return;
+    }
+
+    const res = await loginUser({ email, password });
+
+    if (res.token && res.user) {
+      appHelpers.saveAuth(res.token, res.user);
+
+      const role = res.user.role;
+
+      // ROLE-WISE REDIRECTION
+      if (role === "Admin") {
+        window.location.href = "/src/pages/dashboard.html";
+      } else if (role === "Teacher") {
+        window.location.href = "/src/pages/dashboard-teacher.html";
+      } else if (role === "Student") {
+        window.location.href = "/src/pages/dashboard-student.html";
+      } else if (role === "LabAssistant") {
+        window.location.href = "/src/pages/dashboard-lab.html";
+      } else {
+        window.location.href = "/src/pages/dashboard.html";
+      }
+    } else {
+      msg.innerText = res.message || "Login failed.";
+    }
+  };
+</script>
+
+</body>
+</html>

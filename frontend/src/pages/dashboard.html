@@ -1,0 +1,135 @@
+<!doctype html>
+<html>
+<head>
+  <meta charset="utf-8" />
+  <title>Admin Dashboard</title>
+  <link rel="stylesheet" href="/src/css/style.css" />
+</head>
+
+<body>
+
+  <!-- NAVBAR -->
+  <nav style="display:flex;justify-content:space-between;align-items:center;
+      padding:15px 25px;background:var(--card);border-bottom:1px solid var(--border);">
+    <h2>📘 Smart Scheduler – Admin</h2>
+
+    <div style="display:flex;gap:10px;">
+      <button class="nav-btn" onclick="toggleTheme()">🌙 / ☀️</button>
+
+      <!-- ⭐ FIXED: ROLE-AWARE DASHBOARD BUTTON -->
+      <button class="nav-btn" id="dashboardBtn">Dashboard</button>
+
+      <button class="nav-btn" onclick="appHelpers.logout()">Logout</button>
+    </div>
+  </nav>
+
+  <div class="container">
+
+    <div class="card">
+      <h2>Welcome, <span id="adminName"></span></h2>
+      <p class="muted">Role: Admin</p>
+    </div>
+
+    <div class="grid grid-3">
+
+      <div class="card">
+        <h3>⚙️ Manage Timetable</h3>
+        <p class="small muted">Create, edit & delete schedules</p>
+        <a class="btn" href="/src/pages/admin-timetable.html">Open</a>
+      </div>
+
+      <div class="card">
+        <h3>📝 Assignments</h3>
+        <p class="small muted">Post assignments & view all submissions</p>
+        <a class="btn" href="/src/pages/assignments.html">Open</a>
+      </div>
+
+      <div class="card">
+        <h3>👥 User Controls</h3>
+        <p class="small muted">(Optional) Manage teachers & students</p>
+        <a class="btn" onclick="alert('Coming Soon')">Manage Users</a>
+      </div>
+
+    </div>
+
+  </div>
+
+  <script src="/src/main.js"></script>
+  <script src="/src/components/theme.js"></script>
+
+  <script>
+    /* ---------------------------
+       AUTH CHECK
+    ----------------------------*/
+    appHelpers.requireAuth("/src/pages/login.html");
+
+    const user = appHelpers.getUser();
+    if (!user) {
+      window.location.href = "/src/pages/login.html";
+    }
+
+    /* ---------------------------
+       AUTO-REDIRECT IF NOT ADMIN
+    ----------------------------*/
+    if (user.role !== "Admin") {
+      // ❌ But NO alert here, just clean redirect
+      switch (user.role) {
+        case "Teacher":
+          window.location.href = "/src/pages/dashboard-teacher.html";
+          break;
+
+        case "Student":
+          window.location.href = "/src/pages/dashboard-student.html";
+          break;
+
+        case "Lab":
+        case "LabAssistant":
+          window.location.href = "/src/pages/dashboard-lab.html";
+          break;
+
+        default:
+          window.location.href = "/src/pages/login.html";
+      }
+    }
+
+    // Set Admin Name
+    document.getElementById("adminName").innerText = user.name;
+
+    /* ---------------------------
+       FIXED DASHBOARD BUTTON
+       Works for all users
+    ----------------------------*/
+    document.getElementById("dashboardBtn").addEventListener("click", () => {
+      const role = localStorage.getItem("role");
+
+      if (!role) {
+        window.location.href = "/src/pages/login.html";
+        return;
+      }
+
+      switch (role) {
+        case "Admin":
+          window.location.href = "/src/pages/dashboard.html";
+          break;
+
+        case "Teacher":
+          window.location.href = "/src/pages/dashboard-teacher.html";
+          break;
+
+        case "Student":
+          window.location.href = "/src/pages/dashboard-student.html";
+          break;
+
+        case "Lab":
+        case "LabAssistant":
+          window.location.href = "/src/pages/dashboard-lab.html";
+          break;
+
+        default:
+          window.location.href = "/src/pages/login.html";
+      }
+    });
+  </script>
+
+</body>
+</html>

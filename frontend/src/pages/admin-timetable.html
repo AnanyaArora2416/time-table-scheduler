@@ -1,0 +1,276 @@
+<!doctype html>
+<html>
+<head>
+  <meta charset="utf-8" />
+  <title>Admin – Timetable Manager</title>
+  <link rel="stylesheet" href="/src/css/style.css" />
+
+  <style>
+    .tt-table {
+      width: 100%;
+      border-collapse: collapse;
+      margin-top: 15px;
+    }
+    .tt-table th, .tt-table td {
+      padding: 10px;
+      border-bottom: 1px solid var(--border);
+      text-align: left;
+      font-size: 0.95rem;
+    }
+    .tt-table th {
+      background: rgba(148,163,184,0.15);
+    }
+    .row-actions button {
+      margin-right: 6px;
+    }
+  </style>
+</head>
+
+<body>
+
+  <!-- NAVBAR -->
+  <nav style="display:flex;justify-content:space-between;align-items:center;padding:15px 25px;background:var(--card);border-bottom:1px solid var(--border);">
+    <h2>⚙️ Admin – Timetable Manager</h2>
+    <div style="display:flex;gap:10px;">
+      <button class="nav-btn" onclick="toggleTheme()">🌙 / ☀️</button>
+      
+      <a class="nav-btn" href="/src/pages/dashboard.html">Back</a>
+    </div>
+  </nav>
+
+  <div class="container">
+
+    <!-- FORM -->
+    <div class="card">
+      <h3 id="formTitle">Create Schedule</h3>
+
+      <div class="form-row">
+        <input id="subject" placeholder="Subject (e.g., DBMS)" />
+        <select id="type">
+          <option value="Lecture">Lecture</option>
+          <option value="Lab">Lab</option>
+        </select>
+      </div>
+
+      <div class="form-row">
+        <input id="teacherName" placeholder="Teacher Name" />
+        <input id="classroom" placeholder="Classroom (e.g., Room 204)" />
+      </div>
+
+      <div class="form-row">
+        <input id="date" type="date" />
+        <input id="startTime" type="time" />
+        <input id="endTime" type="time" />
+      </div>
+
+      <div class="form-row">
+        <label class="small">
+          <input type="checkbox" id="labAssistRequired" />
+          Needs Lab Assistance?
+        </label>
+        <input id="labMessage" placeholder="Message for lab assistant (optional)" />
+      </div>
+
+      <div style="text-align:right;margin-top:10px;">
+        <button class="btn" id="btnSave">Save</button>
+        <button class="nav-btn" id="btnCancelEdit" style="display:none;">Cancel Edit</button>
+      </div>
+
+      <p id="msg" class="small muted"></p>
+    </div>
+
+    <!-- TABLE -->
+    <div class="card">
+      <h3>All Schedules</h3>
+
+      <table class="tt-table">
+        <thead>
+          <tr>
+            <th>Subject</th>
+            <th>Type</th>
+            <th>Teacher</th>
+            <th>Classroom</th>
+            <th>Date</th>
+            <th>Time</th>
+            <th>Lab Assist</th>
+            <th>Actions</th>
+          </tr>
+        </thead>
+        <tbody id="tbody"></tbody>
+      </table>
+    </div>
+
+  </div>
+
+  <script src="/src/main.js"></script>
+  <script src="/src/components/theme.js"></script>
+
+  <script type="module">
+    import {
+      createSchedule,
+      getSchedules,
+      updateSchedule,
+      deleteSchedule
+    } from "../api/timetable.js";
+
+    appHelpers.requireAuth("/src/pages/login.html");
+
+    const user = appHelpers.getUser();
+    if (user.role !== "Admin") {
+      alert("Access denied. Admin only.");
+      window.location.href = "/src/pages/dashboard.html";
+    }
+
+    // Elements
+    const tbody = document.getElementById("tbody");
+    const msg = document.getElementById("msg");
+    const formTitle = document.getElementById("formTitle");
+    const btnSave = document.getElementById("btnSave");
+    const btnCancelEdit = document.getElementById("btnCancelEdit");
+
+    // Inputs
+    const subjectInput = document.getElementById("subject");
+    const teacherInput = document.getElementById("teacherName");
+    const classroomInput = document.getElementById("classroom");
+    const dateInput = document.getElementById("date");
+    const startInput = document.getElementById("startTime");
+    const endInput = document.getElementById("endTime");
+    const typeInput = document.getElementById("type");
+    const labAssistCheckbox = document.getElementById("labAssistRequired");
+    const labMessageInput = document.getElementById("labMessage");
+
+    let editId = null;
+
+    // Reset Form
+    function resetForm() {
+      editId = null;
+
+      formTitle.innerText = "Create Schedule";
+      btnSave.innerText = "Save";
+      btnCancelEdit.style.display = "none";
+      msg.innerText = "";
+
+      subjectInput.value = "";
+      teacherInput.value = "";
+      classroomInput.value = "";
+      dateInput.value = "";
+      startInput.value = "";
+      endInput.value = "";
+      typeInput.value = "Lecture";
+      labAssistCheckbox.checked = false;
+      labMessageInput.value = "";
+    }
+
+    // Load schedules into table
+    async function load() {
+      const data = await getSchedules();
+      tbody.innerHTML = "";
+
+      if (!data.length) {
+        tbody.innerHTML = `<tr><td colspan="8" class="small muted">No schedules.</td></tr>`;
+        return;
+      }
+
+      data.forEach(item => {
+        const tr = document.createElement("tr");
+
+        tr.innerHTML = `
+          <td>${item.subject}</td>
+          <td>${item.type}</td>
+          <td>${item.teacherName}</td>
+          <td>${item.classroom}</td>
+          <td>${item.date}</td>
+          <td>${item.startTime} – ${item.endTime}</td>
+          <td>${item.labAssistRequired ? "Yes" : "No"}</td>
+          <td class="row-actions">
+            <button class="nav-btn" data-id="${item._id}" data-action="edit">Edit</button>
+            <button class="nav-btn" data-id="${item._id}" data-action="delete">Delete</button>
+          </td>
+        `;
+
+        tbody.appendChild(tr);
+      });
+
+      // Add listeners to buttons
+      tbody.querySelectorAll("button").forEach(btn => {
+        const id = btn.getAttribute("data-id");
+        const action = btn.getAttribute("data-action");
+
+        if (action === "edit") {
+          btn.onclick = () => startEdit(id);
+        } else if (action === "delete") {
+          btn.onclick = () => doDelete(id);
+        }
+      });
+    }
+
+    function startEdit(id) {
+      getSchedules().then(data => {
+        const s = data.find(x => x._id === id);
+        if (!s) return;
+
+        editId = id;
+        formTitle.innerText = "Edit Schedule";
+        btnSave.innerText = "Update";
+        btnCancelEdit.style.display = "inline-block";
+
+        subjectInput.value = s.subject;
+        teacherInput.value = s.teacherName;
+        classroomInput.value = s.classroom;
+        dateInput.value = s.date;
+        startInput.value = s.startTime;
+        endInput.value = s.endTime;
+        typeInput.value = s.type;
+        labAssistCheckbox.checked = s.labAssistRequired;
+        labMessageInput.value = s.labMessage || "";
+      });
+    }
+
+    async function doDelete(id) {
+      if (!confirm("Delete this schedule?")) return;
+      const res = await deleteSchedule(id);
+      msg.innerText = res.message;
+      load();
+    }
+
+    // Save / update
+    btnSave.onclick = async () => {
+      const payload = {
+        subject: subjectInput.value.trim(),
+        teacherName: teacherInput.value.trim(),
+        classroom: classroomInput.value.trim(),
+        date: dateInput.value.trim(),
+        startTime: startInput.value,
+        endTime: endInput.value,
+        type: typeInput.value,
+        labAssistRequired: labAssistCheckbox.checked,
+        labMessage: labMessageInput.value.trim()
+      };
+
+      if (!payload.subject || !payload.teacherName || !payload.classroom ||
+          !payload.date || !payload.startTime || !payload.endTime) {
+        msg.innerText = "Fill all required fields.";
+        return;
+      }
+
+      let res;
+      if (editId) {
+        res = await updateSchedule(editId, payload);
+      } else {
+        res = await createSchedule(payload);
+      }
+
+      msg.innerText = res.message || "Saved";
+      resetForm();
+      load();
+    };
+
+    btnCancelEdit.onclick = resetForm;
+
+    // Init
+    resetForm();
+    load();
+  </script>
+
+</body>
+</html>

@@ -1,0 +1,121 @@
+<!doctype html>
+<html>
+<head>
+  <meta charset="utf-8" />
+  <title>Student Dashboard</title>
+  <link rel="stylesheet" href="/src/css/style.css" />
+</head>
+
+<body>
+
+  <!-- NAV -->
+  <nav style="display:flex;justify-content:space-between;align-items:center;
+      padding:15px 25px;background:var(--card);border-bottom:1px solid var(--border);">
+
+    <h2>👩‍🎓 Student Dashboard</h2>
+
+    <div style="display:flex;gap:10px;">
+      <button class="nav-btn" onclick="toggleTheme()">🌙 / ☀️</button>
+
+      <!-- ⭐ SMART DASHBOARD BUTTON -->
+      <a class="nav-btn" href="/src/pages/dashboard-student.html">Dashboard</a>
+       <button class="nav-btn" onclick="appHelpers.logout()">Logout</button>
+    </div>
+  </nav>
+
+  <div class="container">
+
+    <div class="card">
+      <h2>Welcome, <span id="sname"></span></h2>
+      <p class="muted">Role: Student</p>
+    </div>
+
+    <div class="grid grid-3">
+
+      <div class="card">
+        <h3>📅 My Timetable</h3>
+        <p class="small muted">View your classes & schedule</p>
+        <a class="btn" href="/src/pages/timetable.html">Open Timetable</a>
+      </div>
+
+      <div class="card">
+        <h3>📝 Assignments</h3>
+        <p class="small muted">Submit PDFs & check deadlines</p>
+        <a class="btn" href="/src/pages/assignments.html">View Assignments</a>
+      </div>
+
+      <div class="card">
+        <h3>📤 My Submissions</h3>
+        <p class="small muted">All your uploaded PDFs</p>
+        <a class="btn" href="/src/pages/assignments.html#mysubs">View Submissions</a>
+      </div>
+
+    </div>
+
+  </div>
+
+  <script src="/src/main.js"></script>
+  <script src="/src/components/theme.js"></script>
+
+  <script>
+    /* ---------------------------
+        AUTH CHECK
+    ----------------------------*/
+    appHelpers.requireAuth("/src/pages/login.html");
+
+    const user = appHelpers.getUser();
+    if (!user) {
+      window.location.href = "/src/pages/login.html";
+    }
+
+    /* Set name */
+    document.getElementById("sname").innerText = user.name;
+
+    /* ---------------------------
+        ROLE VALIDATION (NO POPUP)
+    ----------------------------*/
+    if (user.role !== "Student") {
+      // Redirect the wrong user to THEIR correct dashboard
+      switch (user.role) {
+        case "Admin":
+          window.location.href = "/src/pages/dashboard.html";
+          break;
+        case "Teacher":
+          window.location.href = "/src/pages/dashboard-teacher.html";
+          break;
+        case "LabAssistant":
+        case "Lab":
+          window.location.href = "/src/pages/dashboard-lab.html";
+          break;
+        default:
+          window.location.href = "/src/pages/login.html";
+      }
+    }
+
+    /* ---------------------------
+        SMART DASHBOARD BUTTON
+    ----------------------------*/
+    document.getElementById("dashboardBtn").addEventListener("click", () => {
+      const role = localStorage.getItem("role");
+
+      switch (role) {
+        case "Admin":
+          window.location.href = "/src/pages/dashboard.html";
+          break;
+        case "Teacher":
+          window.location.href = "/src/pages/dashboard-teacher.html";
+          break;
+        case "Student":
+          window.location.href = "/src/pages/dashboard-student.html";
+          break;
+        case "LabAssistant":
+          window.location.href = "/src/pages/dashboard-lab.html";
+          break;
+        default:
+          window.location.href = "/src/pages/login.html";
+      }
+    });
+  </script>
+
+</body>
+</html>

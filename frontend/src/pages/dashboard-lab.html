@@ -1,0 +1,156 @@
+<!doctype html>
+<html>
+<head>
+  <meta charset="utf-8" />
+  <title>Lab Assistant Dashboard</title>
+  <link rel="stylesheet" href="/src/css/style.css" />
+
+  <style>
+    .alert-box {
+      padding: 12px;
+      background: var(--highlight);
+      border-left: 4px solid #ff9800;
+      margin-bottom: 10px;
+      border-radius: 8px;
+      color: var(--text);
+    }
+  </style>
+</head>
+
+<body>
+
+  <!-- NAV -->
+  <nav style="display:flex;justify-content:space-between;align-items:center;
+      padding:15px 25px;background:var(--card);border-bottom:1px solid var(--border);">
+      
+    <h2>🧰 Lab Assistant Dashboard</h2>
+
+    <div style="display:flex;gap:10px;">
+      <button class="nav-btn" onclick="toggleTheme()">🌙 / ☀️</button>
+
+      <!-- ⭐ SMART DASHBOARD REDIRECT -->
+      
+      <a class="nav-btn" href="/src/pages/dashboard-lab.html">Dashboard</a>
+       <button class="nav-btn" onclick="appHelpers.logout()">Logout</button>
+    </div>
+  </nav>
+
+  <div class="container">
+
+    <div class="card">
+      <h2>Welcome, <span id="lname"></span></h2>
+      <p class="muted">Role: Lab Assistant</p>
+    </div>
+
+    <div class="grid grid-2">
+
+      <div class="card">
+        <h3>🔔 Alerts Panel</h3>
+        <div id="alerts"></div>
+      </div>
+
+      <div class="card">
+        <h3>🧪 Lab Schedules</h3>
+        <a class="btn" href="/src/pages/timetable.html">Open Lab Timetable</a>
+      </div>
+
+    </div>
+
+  </div>
+
+  <script src="/src/main.js"></script>
+  <script src="/src/components/theme.js"></script>
+
+  <script type="module">
+    import { getSchedules } from "../api/timetable.js";
+
+    /* ---------------------------
+        AUTH CHECK
+    ----------------------------*/
+    appHelpers.requireAuth("/src/pages/login.html");
+
+    const user = appHelpers.getUser();
+    if (!user) {
+      window.location.href = "/src/pages/login.html";
+    }
+
+    /* ---------------------------
+        ROLE VALIDATION (NO ALERT)
+    ----------------------------*/
+    if (user.role !== "LabAssistant" && user.role !== "Lab") {
+      // Soft redirect to correct dashboard
+      switch (user.role) {
+        case "Admin":
+          window.location.href = "/src/pages/dashboard.html";
+          break;
+        case "Teacher":
+          window.location.href = "/src/pages/dashboard-teacher.html";
+          break;
+        case "Student":
+          window.location.href = "/src/pages/dashboard-student.html";
+          break;
+        default:
+          window.location.href = "/src/pages/login.html";
+      }
+    }
+
+    /* Set name */
+    document.getElementById("lname").innerText = user.name;
+
+    /* ---------------------------
+        SMART DASHBOARD BUTTON
+    ----------------------------*/
+    document.getElementById("dashboardBtn").addEventListener("click", () => {
+      const role = localStorage.getItem("role");
+
+      switch (role) {
+        case "Admin":
+          window.location.href = "/src/pages/dashboard.html";
+          break;
+        case "Teacher":
+          window.location.href = "/src/pages/dashboard-teacher.html";
+          break;
+        case "Student":
+          window.location.href = "/src/pages/dashboard-student.html";
+          break;
+        case "LabAssistant":
+        case "Lab":
+          window.location.href = "/src/pages/dashboard-lab.html";
+          break;
+        default:
+          window.location.href = "/src/pages/login.html";
+      }
+    });
+
+    /* ---------------------------
+        LAB ALERTS LOADING
+    ----------------------------*/
+    const alertsEl = document.getElementById("alerts");
+
+    async function loadAlerts() {
+      const data = await getSchedules();
+
+      const labs = data.filter(s => s.type === "Lab" && s.labAssistRequired);
+
+      if (!labs.length) {
+        alertsEl.innerHTML = `<p class="muted">No lab alerts.</p>`;
+        return;
+      }
+
+      alertsEl.innerHTML = "";
+      labs.forEach(l => {
+        alertsEl.innerHTML += `
+          <div class="alert-box">
+            <strong>${l.subject}</strong> requires your assistance.<br>
+            Room: <strong>${l.classroom}</strong><br>
+            Message: ${l.labMessage || "No message provided"}
+          </div>
+        `;
+      });
+    }
+
+    loadAlerts();
+  </script>
+
+</body>
+</html>

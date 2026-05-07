@@ -1,0 +1,159 @@
+<!doctype html>
+<html>
+<head>
+  <meta charset="utf-8" />
+  <title>Timetable - Smart Scheduler</title>
+  <link rel="stylesheet" href="/src/css/style.css" />
+  <style>
+    .tt-card {
+      background: var(--card);
+      padding: 18px;
+      border-radius: 12px;
+      border: 1px solid var(--border);
+      box-shadow: 0 6px 18px var(--shadow);
+      margin-bottom: 15px;
+    }
+    .today {
+      border: 2px solid var(--accent);
+    }
+    .lab-needed {
+      border-left: 4px solid orange;
+      padding-left: 10px;
+    }
+  </style>
+</head>
+
+<body>
+
+  <!-- NAVBAR -->
+  <nav style="display:flex;justify-content:space-between;align-items:center;padding:15px 25px;background:var(--card);border-bottom:1px solid var(--border);">
+    <h2>📅 Timetable</h2>
+    <div style="display:flex;gap:10px;">
+      <button class="nav-btn" onclick="toggleTheme()">🌙 / ☀️</button>
+      <a class="nav-btn" href="/src/pages/dashboard.html">Dashboard</a>
+       <button class="nav-btn" onclick="appHelpers.logout()">Logout</button>
+      
+    </div>
+  </nav>
+
+  <div class="container">
+    <div class="card">
+      <h3>Your Schedule</h3>
+      <div id="list"></div>
+    </div>
+  </div>
+
+  <script src="/src/main.js"></script>
+  <script src="/src/components/theme.js"></script>
+
+  <script type="module">
+    import { getSchedules } from "../api/timetable.js";
+
+    // Ensure logged in
+    appHelpers.requireAuth("/src/pages/login.html");
+
+    const user = appHelpers.getUser();
+    const role = user.role;
+    const username = user.name;
+
+    async function loadTimetable() {
+      const listEl = document.getElementById("list");
+      listEl.innerHTML = "Loading...";
+
+      const data = await getSchedules();
+      console.log("Fetched schedules:", data);
+
+      if (!Array.isArray(data) || data.length === 0) {
+        listEl.innerHTML = "<p class='muted small'>No schedules available.</p>";
+        return;
+      }
+
+      const today = new Date().toISOString().split("T")[0];
+
+      // Role-based filtering
+      let filtered = data;
+
+      if (role === "Teacher") {
+        filtered = data.filter(item =>
+          item.teacherName &&
+          item.teacherName.toLowerCase().includes(username.toLowerCase())
+        );
+      } else if (role === "LabAssistant") {
+        filtered = data.filter(item => item.type === "Lab");
+      } else {
+        // Admin & Student -> see all
+        filtered = data;
+      }
+
+      if (!filtered.length) {
+        listEl.innerHTML = "<p class='muted small'>No schedules for your role.</p>";
+        return;
+      }
+
+      listEl.innerHTML = "";
+
+      const now = new Date();
+
+      filtered.forEach(item => {
+        const card = document.createElement("div");
+        card.className = "tt-card";
+
+        if (item.date === today) {
+          card.classList.add("today");
+        }
+        if (item.labAssistRequired) {
+          card.classList.add("lab-needed");
+        }
+
+        card.innerHTML = `
+          <h3>${item.subject} <span class="small">(${item.type})</span></h3>
+          <p><strong>Teacher:</strong> ${item.teacherName}</p>
+          <p><strong>Classroom:</strong> ${item.classroom}</p>
+          <p><strong>Date:</strong> ${item.date}</p>
+          <p><strong>Time:</strong> ${item.startTime} – ${item.endTime}</p>
+          ${
+            item.labAssistRequired
+              ? `<p class="small" style="color:orange;"><strong>Lab Assistance Needed:</strong> ${item.labMessage || "No details"}</p>`
+              : ""
+          }
+        `;
+
+        listEl.appendChild(card);
+
+        // STUDENT – class starting soon alert
+        if (role === "Student") {
+          try {
+            const classStart = new Date(item.date + "T" + item.startTime);
+            const diff = classStart - now;
+            const fifteenMinutes = 15 * 60 * 1000;
+
+            if (diff > 0 && diff <= fifteenMinutes) {
+              const key = "class_alert_" + item._id;
+              if (!localStorage.getItem(key)) {
+                alert(`⏰ Upcoming Class\n${item.subject} at ${item.startTime}`);
+                localStorage.setItem(key, "1");
+              }
+            }
+          } catch (e) {
+            console.error("Time parse error:", e);
+          }
+        }
+
+        // LAB ASSISTANT – lab assistance alert
+        if (role === "LabAssistant" && item.labAssistRequired) {
+          const key = "lab_alert_" + item._id;
+          if (!localStorage.getItem(key)) {
+            alert(
+              `🧰 Lab Assistance Requested\nSubject: ${item.subject}\nRoom: ${item.classroom}\nMessage: ${item.labMessage || "No details"}`
+            );
+            localStorage.setItem(key, "1");
+          }
+        }
+      });
+    }
+
+    loadTimetable();
+  </script>
+
+</body>
+</html>
